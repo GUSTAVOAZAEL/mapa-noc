@@ -506,6 +506,7 @@ body.mapMode .stage{border-color:var(--accent)}
 .logM{font-size:11.5px;color:var(--muted)}.logM a{color:var(--accent)}.logX details{font-size:12px;color:var(--muted)}.logX ul{margin:4px 0;padding-left:18px;max-height:200px;overflow:auto}
 .logMini{display:grid;gap:6px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 .logMini .fch{display:flex;align-items:center}.logMini .fch b{flex:1;font-size:12.5px}.lmR{display:grid;font-size:12.5px;gap:1px}.lmR i{font-style:normal;font-size:11px;color:var(--muted)}
+.rotH line{stroke:var(--accent);stroke-width:1.3}.rotH circle{fill:var(--panel);stroke:var(--accent);stroke-width:1.8;cursor:grab}.rotH:hover circle{fill:var(--accent)}
 .pillTog.off{opacity:.5;text-decoration:line-through}
 .pillTog.part{border-style:dashed}
 .locPop{position:fixed;z-index:60;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:10px 12px;display:grid;gap:4px;min-width:210px;font-size:13px}
@@ -1498,7 +1499,8 @@ function renderCanvas(){
     }else if(n.el){
       s+=G.out('nb')+G.body({icon:n.icon||'Mufla',color:n.color||'',img:''},{name:n.label||'Elemento',ip:n.sub||'',type:''})+`<title>${esc(n.label||'Elemento')} · elemento sin inventario${n.notes?'\n'+esc(n.notes):''}</title>`;
     }else{
-      s+=`<rect class="tb" x="-4" y="-2" width="${w+8}" height="${h+4}" rx="4"/><text x="5" y="0" style="${n.color?`fill:${n.color};`:''}font-size:${+n.size||13}px;${n.bold?'font-weight:600;':''}">${String(n.text||'').split('\n').map(l=>`<tspan x="5" dy="${Math.round(18*((+n.size||13)/13))}">${esc(l)||' '}</tspan>`).join('')}</text>`;
+      const rot=+n.rot||0,rh=sel&&fid!==MAP&&!(ui.multi?.size>1);
+      s+=`${rot?`<g transform="rotate(${rot} ${w/2} ${h/2})">`:''}<rect class="tb" x="-4" y="-2" width="${w+8}" height="${h+4}" rx="4"/><text x="5" y="0" style="${n.color?`fill:${n.color};`:''}font-size:${+n.size||13}px;${n.bold?'font-weight:600;':''}">${String(n.text||'').split('\n').map(l=>`<tspan x="5" dy="${Math.round(18*((+n.size||13)/13))}">${esc(l)||' '}</tspan>`).join('')}</text>${rh?`<g class="rotH" data-rot="${n.id}"><line x1="${w/2}" y1="-3" x2="${w/2}" y2="-19"/><circle cx="${w/2}" cy="-24" r="6"/><title>Arrastra para girar (Shift: giro libre)</title></g>`:''}${rot?'</g>':''}`;
     }
     if(ic){const bx=G.bd?G.bd[0]:w-4,by=G.bd?G.bd[1]:4;
       const lab=L==='historial'?String(ic.size):'!';s+=`<g class="ibadge"><circle cx="${bx}" cy="${by}" r="9"/><text x="${bx}" y="${by+4}" text-anchor="middle">${lab}</text><title>${esc([...ic].map(id=>S.incidents.find(x=>x.id===id)?.title).filter(Boolean).join('\n'))}</title></g>`;}
@@ -1548,6 +1550,7 @@ svg.addEventListener('pointerdown',e=>{
   const h=e.target.closest('[data-handle]');
   if(h){ui.drag={kind:'link',from:h.dataset.handle,x:pt.x,y:pt.y};svg.setPointerCapture(e.pointerId);e.preventDefault();return;}
   const vd=e.target.closest('[data-verdrag]');if(vd&&ui.folder!==MAP){const v=(D.versions||[]).find(x=>x.id===vd.dataset.verdrag);if(v){ui.multi=new Set();ui.sel={t:'ver',id:v.id};ui.drag={kind:'ver',v,sx:pt.x,sy:pt.y,ox:v.x,oy:v.y,moved:false};svg.setPointerCapture(e.pointerId);renderInsp();rc();return;}}
+  const rhd=e.target.closest('[data-rot]');if(rhd){const n=D.nodes.find(x=>x.id===rhd.dataset.rot);if(n){ui.drag={kind:'rot',id:n.id,moved:false};svg.setPointerCapture(e.pointerId);e.preventDefault();e.stopPropagation();return;}}
   const ir=e.target.closest('[data-iresize]');if(ir){const n=D.nodes.find(x=>x.id===ir.dataset.iresize);if(n){ui.drag={kind:'iresize',id:n.id,moved:false};svg.setPointerCapture(e.pointerId);e.preventDefault();return;}}
   const gr=e.target.closest('[data-gresize]');
   if(gr){const g=D.groups.find(x=>x.id===gr.dataset.gresize);ui.sel={t:'group',id:g.id};ui.multi=new Set();ui.drag={kind:'gresize',id:g.id,moved:false};svg.setPointerCapture(e.pointerId);renderInsp();rc();e.preventDefault();return;}
@@ -1589,6 +1592,7 @@ svg.addEventListener('pointermove',e=>{
   const pt=toWorld(e);
   if(g.kind==='node'){const dx=Math.round((pt.x-g.sx)/8)*8,dy=Math.round((pt.y-g.sy)/8)*8;g.orig.forEach(([o,x,y])=>{o.x=x+dx;o.y=y+dy;});g.moved=g.moved||dx||dy;rc();}
   if(g.kind==='ver'){g.v.x=Math.round((g.ox+pt.x-g.sx)/8)*8;g.v.y=Math.round((g.oy+pt.y-g.sy)/8)*8;g.moved=true;rc();}
+  if(g.kind==='rot'){const n=getDiag(ui.folder).nodes.find(x=>x.id===g.id);if(n){const d=dims(n),cx=n.x+d.w/2,cy=n.y+d.h/2;let a=Math.atan2(pt.y-cy,pt.x-cx)*180/Math.PI+90;a=e.shiftKey?Math.round(a):Math.round(a/15)*15;a=((a+180)%360+360)%360-180;if(a===-180)a=180;if(a)n.rot=a;else delete n.rot;g.moved=true;rc();const ri=$('#nRot');if(ri)ri.value=a;}}
   if(g.kind==='iresize'){const n=getDiag(ui.folder).nodes.find(x=>x.id===g.id);if(n){const w=Math.max(40,Math.round(pt.x-n.x));n.w=w;n.h=Math.round(w*(n.ar||n.h/n.w));g.moved=true;rc();}}
   if(g.kind==='gresize'){const gg=getDiag(ui.folder).groups.find(x=>x.id===g.id);if(gg){gg.w=Math.max(120,Math.round((pt.x-gg.x)/8)*8);gg.h=Math.max(70,Math.round((pt.y-gg.y)/8)*8);g.moved=true;rc();}}
   if(g.kind==='box'){g.x=pt.x;g.y=pt.y;rc();}
@@ -1618,6 +1622,7 @@ function endDrag(e){
   if(ui.folder===MAP&&g.kind==='node'&&!g.moved&&g.mapG){const G=g.mapG;locState={dev:null,q:G.label};modal('Ubicación física','<div id="locBody"></div>',[{l:'Cerrar'}],{wide:true});drawLoc();}
   if(ui.folder===MAP&&g.kind==='node'&&g.moved){S.mapPos=S.mapPos||{};const mv=new Set(g.orig.map(([o])=>o));const MN=getDiag(MAP).nodes;resolveOverlap(MN,n=>mv.has(n));MN.forEach(o=>{S.mapPos[o.pk]={x:o.x,y:o.y};});save(false);}
   else if(g.kind==='iresize'&&g.moved){save();renderInsp();}
+  else if(g.kind==='rot'&&g.moved){save();renderInsp();}
   else if(g.kind==='ver'&&g.moved){save();}
   else if((g.kind==='node'||g.kind==='gresize')&&g.moved){const D=getDiag(ui.folder);if(!locAllOff()){if(g.kind==='node')placeAfterMove(D,g.orig);applyGroupPlaces(D);linkSiteDevs(D);fixLoc(D);}save();renderInsp();rc();}
   if(g.kind==='box'){const D=getDiag(ui.folder),x0=Math.min(g.x0,g.x),x1=Math.max(g.x0,g.x),y0=Math.min(g.y0,g.y),y1=Math.max(g.y0,g.y);
@@ -1890,7 +1895,7 @@ function captureVersion(D){const keep={sel:ui.sel,multi:ui.multi,impact:ui.impac
   let mk=vpG.innerHTML;
   ui.sel=keep.sel;ui.multi=keep.multi;ui.impact=keep.impact;S.meta.layer=keep.layer;ui.noVer=keep.noVer;renderCanvas();
   D.nodes.forEach(n=>{if(n.img){const v=IMGC.get(n.img);if(v)mk=mk.split(v).join('__IMG_'+n.img+'__');}});
-  mk=mk.replace(/\s(data-(?:node|edge|group|ghead|gresize|iresize|handle|plus|eend|pedit|x|y)="[^"]*")/g,'').replace(/<circle class="hd"[^>]*\/>/g,'').replace(/<g class="plus"[\s\S]*?<\/g>/g,'').replace(/\n\s*/g,' ');
+  mk=mk.replace(/\s(data-(?:node|edge|group|ghead|gresize|iresize|rot|handle|plus|eend|pedit|x|y)="[^"]*")/g,'').replace(/<circle class="hd"[^>]*\/>/g,'').replace(/<g class="plus"[\s\S]*?<\/g>/g,'').replace(/<g class="rotH"[\s\S]*?<\/g>/g,'').replace(/\n\s*/g,' ');
   return{mk,bb:{x:Math.floor(bb.x),y:Math.floor(bb.y),w:Math.ceil(bb.width)||400,h:Math.ceil(bb.height)||300}};}
 function verSize(v){return{w:v.bb.w+VPAD*2+VPAN,h:Math.max(v.bb.h+VPAD*2+VHEAD,240)};}
 function contentBox(D){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;D.nodes.forEach(n=>{const d=dims(n);x0=Math.min(x0,n.x);y0=Math.min(y0,n.y);x1=Math.max(x1,n.x+d.w);y1=Math.max(y1,n.y+d.h);});
@@ -2698,6 +2703,7 @@ function renderInsp(){
       el.innerHTML=`${close}<span class="lbl">Texto</span><div class="fld"><textarea id="nTxt" rows="4">${esc(n.text)}</textarea></div>
         <div class="two"><div class="fld"><span class="lbl">Tamaño de letra (px)</span><div class="szBox"><button type="button" class="btn sm" data-tsz="-1" aria-label="Más chica">−</button><input class="inp mono" id="nSize" type="number" min="6" max="120" step="1" value="${+n.size||13}"><button type="button" class="btn sm" data-tsz="1" aria-label="Más grande">+</button></div></div>
         <div class="fld"><span class="lbl">Estilo</span><label class="chk" style="height:34px"><input type="checkbox" id="nBold"${n.bold?' checked':''}> Negritas</label></div></div>
+        <div class="fld"><span class="lbl">Rotación (grados)</span><div class="szBox"><button type="button" class="btn sm" data-trot="-15" title="Girar 15° a la izquierda">⟲</button><input class="inp mono" id="nRot" type="number" min="-180" max="180" step="1" value="${+n.rot||0}"><button type="button" class="btn sm" data-trot="15" title="Girar 15° a la derecha">⟳</button><button type="button" class="btn sm" data-trot="90" title="Girar 90°">90°</button><button type="button" class="btn sm" data-trot="0" title="Dejar derecho">0°</button></div><span class="endHint">También puedes girarlo arrastrando el círculo que sale arriba del texto seleccionado.</span></div>
         <div class="fld"><span class="lbl">Color del texto</span>${swatches('data-tcol',n.color,'var(--ink)')}</div>
         <button class="btn sm dan" data-act="delSel">Eliminar texto</button>`;return;
     }
@@ -2763,6 +2769,7 @@ $('#insp').addEventListener('input',e=>{
   if(e.target.id==='imCap'||e.target.id==='imW'){const n=D.nodes.find(x=>x.id===ui.sel.id);if(n){if(e.target.id==='imCap')n.cap=e.target.value;else{n.w=+e.target.value;n.h=Math.round(n.w*(n.ar||n.h/n.w));}save();rc();}return;}
   if(e.target.matches('[data-ecol-custom]')){const ed=D.edges.find(x=>x.id===ui.sel.id);if(ed){ed.color=e.target.value;save();rc();}return;}
   if(e.target.matches('[data-tcol-custom]')){const n=D.nodes.find(x=>x.id===ui.sel.id);if(n){n.color=e.target.value;save();rc();}return;}
+  if(e.target.id==='nRot'){const n=D.nodes.find(x=>x.id===ui.sel.id);if(n){let v=Math.round(+e.target.value||0);if(v<-180||v>180)return;if(v)n.rot=v;else delete n.rot;save();rc();}return;}
   if(e.target.id==='nSize'||e.target.id==='nBold'){const n=D.nodes.find(x=>x.id===ui.sel.id);if(n){if(e.target.id==='nSize'){const v=+e.target.value;if(!(v>=6&&v<=120))return;n.size=v;}else n.bold=e.target.checked;save();rc();}return;}
   if(['elLabel','elSub','elShape','elNotes'].includes(e.target.id)||e.target.matches('[data-elcol-custom]')){const n=D.nodes.find(x=>x.id===ui.sel.id);if(n){const k={elLabel:'label',elSub:'sub',elShape:'shape',elNotes:'notes'}[e.target.id]||'color';n[k]=e.target.value;save();rc();}return;}
   if(e.target.id==='nShape'){const n=D.nodes.find(x=>x.id===ui.sel.id);if(n){if(e.target.value)n.shape=e.target.value;else delete n.shape;save();rc();}return;}
@@ -3405,6 +3412,7 @@ document.addEventListener('click',e=>{
   const imp=t.closest('[data-imp]');if(imp){sres.hidden=true;setImpact(imp.dataset.imp,imp.dataset.port);return;}
   const sd=t.closest('[data-sdev]');if(sd){sres.hidden=true;qI.value='';setImpact(sd.dataset.sdev,'');return;}
   const mdb=t.closest('[data-med]');if(mdb&&ui.sel?.t==='edge'){const ed=getDiag(ui.folder).edges.find(x=>x.id===ui.sel.id);if(ed){ed.medium=mdb.dataset.med;save();renderInsp();rc();}return;}
+  const trt=t.closest('[data-trot]');if(trt){const D=getDiag(ui.folder),n=D?.nodes.find(x=>x.id===ui.sel?.id);if(n){const st=+trt.dataset.trot;let a=st===0?0:((((+n.rot||0)+st)+180)%360+360)%360-180;if(a===-180)a=180;if(a)n.rot=a;else delete n.rot;const i=$('#nRot');if(i)i.value=a;save();rc();}return;}
   const tsz=t.closest('[data-tsz]');if(tsz){const D=getDiag(ui.folder),n=D?.nodes.find(x=>x.id===ui.sel?.id);if(n){n.size=Math.max(6,Math.min(120,(+n.size||13)+(+tsz.dataset.tsz)));const i=$('#nSize');if(i)i.value=n.size;save();rc();}return;}
   const omp=t.closest('[data-openmap]');if(omp){e.stopPropagation();openFolder(omp.dataset.openmap);return;}
   const mof=t.closest('[data-mapof]');if(mof){e.stopPropagation();const f=folById(mof.dataset.mapof);mapOf(subDiags(mof.dataset.mapof),f?`Mapa de ${f.name}`:'');return;}

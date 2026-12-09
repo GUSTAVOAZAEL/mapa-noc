@@ -16,6 +16,8 @@ Herramienta web para documentar la infraestructura de red de cada cliente y diag
 
 Arriba a la izquierda cambias entre **Clientes** (vista principal al abrir), **Equipos** y **Diagramas**. **Equipos** concentra todo el inventario (tarjetas o tabla, filtros, **Ubicaciones**, **Tipos**, **CSV** y **+ Equipo**). En **Diagramas**, el panel izquierdo tiene solo **Árbol** (clientes › sitios › servicios), **Impacto** e **Incidencias**.
 
+**Girar textos:** al seleccionar un elemento de Texto aparece un círculo arriba; arrástralo para girarlo (salta de 15° en 15°, con Shift gira libre). En el panel derecho, **Rotación** permite escribir los grados o usar ⟲ ⟳ (15°), 90° y 0° para dejarlo derecho.
+
 **Mapa ordenado por tipo:** en el panel del mapa, **▦ Ordenar por tipo de equipo** acomoda el mapa en columnas (una por tipo: Usuarios/servicio, Telco, MSW, Ciena…), respetando el orden izquierda→derecha que ya tenía y ordenando cada columna para que se crucen menos líneas. Después puedes seguir moviendo a mano; **Ctrl+Z** lo deshace. El zoom llega ahora hasta 800 %.
 
 **Equipos agrupados:** en la vista de tarjetas eliges **Por tipo** (una categoría por cada tipo: CIENA, Telco, MSW…, con su ícono y conteo) o **Por red** (voz, transporte, datos). Clic en el título de una categoría la compacta o despliega; **⊟ / ⊞** compactan o despliegan todas. Al buscar, las categorías se abren solas para mostrar los resultados. El filtro de red (Todas / Voz / …) también aplica al agrupar por tipo.
