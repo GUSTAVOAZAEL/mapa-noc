@@ -16,6 +16,8 @@ Herramienta web para documentar la infraestructura de red de cada cliente y diag
 
 Arriba a la izquierda cambias entre **Clientes** (vista principal al abrir), **Equipos** y **Diagramas**. **Equipos** concentra todo el inventario (tarjetas o tabla, filtros, **Ubicaciones**, **Tipos**, **CSV** y **+ Equipo**). En **Diagramas**, el panel izquierdo tiene solo **Árbol** (clientes › sitios › servicios), **Impacto** e **Incidencias**.
 
+**Puntos de enlace fijos:** selecciona una conexión y arrastra el círculo de un extremo al punto exacto del contorno del equipo o elemento (arriba, abajo, un lado, una esquina); mientras arrastras se marca el punto. Al crear una conexión también puedes soltarla en el punto del contorno que quieras. Si la sueltas en el centro, queda automática. En el panel, **Puntos de enlace › Centrar** regresa ambos extremos a automático. El punto se mantiene aunque muevas o cambies de tamaño el equipo.
+
 **Girar textos:** al seleccionar un elemento de Texto aparece un círculo arriba; arrástralo para girarlo (salta de 15° en 15°, con Shift gira libre). En el panel derecho, **Rotación** permite escribir los grados o usar ⟲ ⟳ (15°), 90° y 0° para dejarlo derecho.
 
 **Mapa ordenado por tipo:** en el panel del mapa, **▦ Ordenar por tipo de equipo** acomoda el mapa en columnas (una por tipo: Usuarios/servicio, Telco, MSW, Ciena…), respetando el orden izquierda→derecha que ya tenía y ordenando cada columna para que se crucen menos líneas. Después puedes seguir moviendo a mano; **Ctrl+Z** lo deshace. El zoom llega ahora hasta 800 %.

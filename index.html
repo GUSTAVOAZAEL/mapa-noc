@@ -243,6 +243,7 @@ body.hideL .side,body.hideL #rzL,body.hideR .insp,body.hideR #rzR{display:none}
 @media (hover:none){.node.sel .plus{opacity:1}}
 .eend{fill:var(--panel);stroke:var(--accent);stroke-width:2;cursor:grab}
 .eend:hover{fill:var(--accent)}
+.apt{fill:var(--accent);stroke:#fff;stroke-width:2;pointer-events:none}.apt.auto{fill:color-mix(in srgb,var(--accent) 25%,transparent);stroke:var(--accent);stroke-dasharray:3 2}
 .plusMenu{position:absolute;z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:4px;display:grid;min-width:190px}
 .plusMenu button{display:flex;gap:8px;align-items:center;border:0;background:none;padding:8px 10px;border-radius:5px;cursor:pointer;text-align:left}
 .plusMenu button:hover{background:var(--panel-2)}
@@ -1381,6 +1382,13 @@ function markerFor(c){const id='ar_'+c.replace(/[^0-9a-z]/gi,'');
     m.setAttribute('id',id);m.setAttribute('viewBox','0 0 10 10');m.setAttribute('refX','9');m.setAttribute('refY','5');m.setAttribute('markerWidth','7');m.setAttribute('markerHeight','7');m.setAttribute('orient','auto-start-reverse');
     m.innerHTML=`<path d="M0 0 10 5 0 10z" style="fill:${c}"/>`;svg.querySelector('defs').appendChild(m);}
   return id;}
+// puntos de enlace fijos: {u,v} = dirección desde el centro, normalizada al tamaño de la figura (-1..1)
+function clipC(n){const C=geom(n).clip;return C.k==='rect'?{cx:n.x+C.x+C.w/2,cy:n.y+C.y+C.h/2,hw:C.w/2,hh:C.h/2,k:'rect'}:C.k==='circ'?{cx:n.x+C.cx,cy:n.y+C.cy,hw:C.r,hh:C.r,k:'circ'}:{cx:n.x+C.cx,cy:n.y+C.cy,hw:C.rx,hh:C.ry,k:'ell'};}
+function anchorPt(n,A){const c=clipC(n);return clip(n,c.cx+A.u*c.hw*4,c.cy+A.v*c.hh*4,[0,0]);}
+function anchorFrom(n,x,y){const c=clipC(n);let u=(x-c.cx)/(c.hw||1),v=(y-c.cy)/(c.hh||1);if(Math.max(Math.abs(u),Math.abs(v))<.42)return null;// al centro: automático
+  if(c.k==='rect'){if(Math.abs(u)>=Math.abs(v)){u=Math.sign(u);v=Math.max(-1,Math.min(1,v));}else{v=Math.sign(v);u=Math.max(-1,Math.min(1,u));}}
+  const sn=t=>{for(const q of [-1,-.5,0,.5,1])if(Math.abs(t-q)<.13)return q;return Math.round(t*100)/100;};return{u:sn(u),v:sn(v)};}
+function hoverNode(D,x,y,skip){for(let i=D.nodes.length-1;i>=0;i--){const n=D.nodes[i];if(n.id===skip||n.img||!(n.deviceId||n.el))continue;const d=dims(n),m=10;if(x>=n.x-m&&x<=n.x+d.w+m&&y>=n.y-m&&y<=n.y+d.h+m)return n;}return null;}
 function clip(n,tx,ty,off){
   const C=geom(n).clip;let cx,cy;
   if(C.k==='rect'){cx=n.x+C.x+C.w/2+off[0];cy=n.y+C.y+C.h/2+off[1];}else{cx=n.x+C.cx+off[0];cy=n.y+C.cy+off[1];}
@@ -1457,7 +1465,8 @@ function renderCanvas(){
     const k=[e.from,e.to].sort().join('|'),grp=pairs[k],i=grp.indexOf(e.id),o=(i-(grp.length-1)/2)*22;
     const L=Math.hypot(bx-ax,by-ay)||1;let px=-(by-ay)/L*o,py=(bx-ax)/L*o;if(e.from>e.to){px=-px;py=-py;}
     const off=[px,py];
-    const [x1,y1]=clip(a,bx+px,by+py,off),[x2,y2]=clip(b,ax+px,ay+py,off);
+    const FA=e.fa&&fid!==MAP?anchorPt(a,e.fa):null,TA=e.ta&&fid!==MAP?anchorPt(b,e.ta):null,po=FA||TA?[0,0]:off;
+    const [x1,y1]=FA||clip(a,(TA?TA[0]:bx+px),(TA?TA[1]:by+py),po),[x2,y2]=TA||clip(b,(FA?FA[0]:ax+px),(FA?FA[1]:ay+py),po);
     const sel=ui.sel?.t==='edge'&&ui.sel.id===e.id,h=hit?.edges.has(e.id);
     const ie=inc?.edges.has(e.id);
     const ec=!h&&!sel&&!ie&&e.color?e.color:'';
@@ -1509,9 +1518,13 @@ function renderCanvas(){
     out+=s;
   });
   out+=endH;
-  if(ui.drag?.kind==='reend'){const g=ui.drag,ed=D.edges.find(x=>x.id===g.eid),fix=ed&&nm[g.end==='from'?ed.to:ed.from];if(fix){const [fx,fy]=anchorOf(fix);out+=`<line class="tmp" x1="${fx}" y1="${fy}" x2="${g.x}" y2="${g.y}"/>`;}}
+  if(ui.drag?.kind==='reend'){const g=ui.drag,ed=D.edges.find(x=>x.id===g.eid),fix=ed&&nm[g.end==='from'?ed.to:ed.from];if(fix){const fa=g.end==='from'?ed.ta:ed.fa,[fx,fy]=fa?anchorPt(fix,fa):anchorOf(fix);const hv=hoverNode(D,g.x,g.y,fix.id);let tx=g.x,ty=g.y;
+    if(hv){const A=anchorFrom(hv,g.x,g.y);if(A){[tx,ty]=anchorPt(hv,A);out+=`<circle class="apt" cx="${tx}" cy="${ty}" r="6"/>`;}else{const c=clipC(hv);out+=`<circle class="apt auto" cx="${c.cx}" cy="${c.cy}" r="9"/>`;}}
+    out+=`<line class="tmp" x1="${fx}" y1="${fy}" x2="${tx}" y2="${ty}"/>`;}}
   if(ui.drag?.kind==='box'){const b=ui.drag;out+=`<rect class="marquee" x="${Math.min(b.x0,b.x)}" y="${Math.min(b.y0,b.y)}" width="${Math.abs(b.x-b.x0)}" height="${Math.abs(b.y-b.y0)}"/>`;}
-  if(ui.drag?.kind==='link'){const a=nm[ui.drag.from];if(a){const G=geom(a);out+=`<line class="tmp" x1="${a.x+G.hd[0]}" y1="${a.y+G.hd[1]}" x2="${ui.drag.x}" y2="${ui.drag.y}"/>`;}}
+  if(ui.drag?.kind==='link'){const a=nm[ui.drag.from];if(a){const G=geom(a);let tx=ui.drag.x,ty=ui.drag.y;const hv=hoverNode(D,tx,ty,a.id);
+    if(hv){const A=anchorFrom(hv,tx,ty);if(A){[tx,ty]=anchorPt(hv,A);out+=`<circle class="apt" cx="${tx}" cy="${ty}" r="6"/>`;}else{const c=clipC(hv);out+=`<circle class="apt auto" cx="${c.cx}" cy="${c.cy}" r="9"/>`;}}
+    out+=`<line class="tmp" x1="${a.x+G.hd[0]}" y1="${a.y+G.hd[1]}" x2="${tx}" y2="${ty}"/>`;}}
   vpG.innerHTML=out;verBtn();
   {const mm=$('#impMini');if(mm)mm.hidden=!(ui.impact&&ui.impMin);if(ui.impact&&ui.impMin&&mm){const d0=devById(ui.impact.dev);mm.innerHTML=`⚡ Impacto en <b>${esc(d0?.name||'')}${ui.impact.port?' · '+esc(ui.impact.port):''}</b> ▸`;}}
   if(ui.impact&&!ui.impMin){const ib2=$('#impBanner'),wr=ib2.parentElement.getBoundingClientRect(),n0=(ui.folder===MAP?D.nodes.find(n=>n.deviceId===ui.impact.dev):liveNode(D,ui.impact.dev));
@@ -1629,8 +1642,10 @@ function endDrag(e){
     ui.multi=new Set(D.nodes.filter(n=>{const d=dims(n);return n.x<x1&&n.x+d.w>x0&&n.y<y1&&n.y+d.h>y0;}).map(n=>n.id));
     ui.sel=ui.multi.size>1?{t:'multi'}:ui.multi.size===1?{t:'node',id:[...ui.multi][0]}:null;renderInsp();}
   if(g.kind==='reend'){
-    const tid=nodeAtPoint(e);
-    if(tid)reconnect(g.eid,g.end,tid);else rc();
+    const tid=nodeAtPoint(e),D=getDiag(ui.folder),ed=D?.edges.find(x=>x.id===g.eid);
+    if(tid&&ed){const other=g.end==='from'?ed.to:ed.from;if(tid!==other){if(tid!==ed[g.end])reconnect(g.eid,g.end,tid);const ed2=D.edges.find(x=>x.id===g.eid),n=D.nodes.find(x=>x.id===tid);
+      if(ed2&&n&&ed2[g.end]===tid){const A=anchorFrom(n,g.x,g.y),k=g.end==='from'?'fa':'ta';if(A)ed2[k]=A;else delete ed2[k];save();renderInsp();}}else reconnect(g.eid,g.end,tid);}
+    rc();
   }
   if(g.kind==='link'){
     const tid=nodeAtPoint(e,g.from),t=tid&&{dataset:{node:tid}};
@@ -1638,7 +1653,7 @@ function endDrag(e){
     if(t&&t.dataset.node!==g.from){
       const D=getDiag(ui.folder,true),a=D.nodes.find(n=>n.id===g.from),b=D.nodes.find(n=>n.id===t.dataset.node);
       const medium='fibra';
-      const ed={id:uid('e'),from:g.from,to:t.dataset.node,fp:'',tp:'',medium,label:'',dir:'none'};
+      const ed={id:uid('e'),from:g.from,to:t.dataset.node,fp:'',tp:'',medium,label:'',dir:'none'};{const A=b&&anchorFrom(b,g.x,g.y);if(A)ed.ta=A;}
       D.edges.push(ed);ui.sel={t:'edge',id:ed.id};save();renderInsp();renderSide();
       setTimeout(()=>{const f=$('#eFp');if(f&&matchMedia('(min-width:861px)').matches)f.focus();},30);
     }
@@ -2750,6 +2765,7 @@ function renderInsp(){
       <div class="end">${endSel('eTo',e.to)}<input class="inp mono" id="eTp" list="dlB" placeholder="Puerto o IP" value="${esc(e.tp)}" ${b?.deviceId||b?.el?'':'disabled'}>${dl('dlB',b)}${pchips(b,e.tp,'tp')}</div>
     </div>
     <div class="fld"><span class="lbl">Etiqueta</span><input class="inp" id="eLb" placeholder="VLAN, ONT, circuito…" value="${esc(e.label)}"></div>
+    <div class="fld"><span class="lbl">Puntos de enlace</span><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="sub">${e.fa||e.ta?`Fijo en ${[e.fa?esc(a?.deviceId?devById(a.deviceId)?.name||'origen':a?.label||'origen'):'',e.ta?esc(b?.deviceId?devById(b.deviceId)?.name||'destino':b?.label||'destino'):''].filter(Boolean).join(' y ')}`:'Automáticos (al centro)'}</span>${e.fa||e.ta?`<button class="btn sm" data-act="edgeAuto">Centrar</button>`:''}</div><span class="endHint">Arrastra el círculo de un extremo al punto exacto del contorno (arriba, abajo, una esquina…). Suéltalo en el centro del equipo para que vuelva a ser automático.</span></div>
     <div class="fld"><span class="lbl">Tipo de línea</span><div class="medPick">${Object.entries(MEDIA).map(([k,v])=>`<button type="button" data-med="${k}" class="${(e.medium||'fibra')===k?'on':''}" title="${esc(v.l)}" aria-label="${esc(v.l)}"><svg width="54" height="14" viewBox="0 0 54 14"><line x1="3" y1="7" x2="51" y2="7" ${v.d?`stroke-dasharray="${v.d}"`:''}/>${k==='privada'?'<circle cx="3" cy="7" r="2.6"/><circle cx="51" cy="7" r="2.6"/>':''}</svg></button>`).join('')}</div></div>
     <div class="two"><div class="fld"><span class="lbl">Flecha</span><select id="eDr"><option value="fwd"${e.dir==='fwd'?' selected':''}>Un sentido</option><option value="both"${e.dir==='both'?' selected':''}>Ambos sentidos</option><option value="none"${e.dir==='none'?' selected':''}>Sin flecha</option></select></div></div>
     <div class="fld"><span class="lbl">Color de la línea</span>${swatches('data-ecol',e.color,'var(--edge)')}</div>
@@ -3442,6 +3458,7 @@ document.addEventListener('click',e=>{
     case 'mapAll':S.meta.mapSel=null;save(false);refreshMap(true);break;
     case 'mapNone':S.meta.mapSel=[];save(false);refreshMap(false);break;
     case 'logSvc':logModal(ui.folder);break;
+    case 'edgeAuto':{const D=getDiag(ui.folder),ed=D?.edges.find(x=>x.id===ui.sel?.id);if(ed){delete ed.fa;delete ed.ta;save();renderInsp();rc();}break;}
     case 'mapByType':mapByType();break;
     case 'mapRelayout':{const D=getDiag(MAP);S.mapPos=S.mapPos||{};D.nodes.forEach(n=>delete S.mapPos[n.pk]);save(false);refreshMap(true);break;}
     case 'addDev':ui.addFrom=null;ui.dropAt=null;pickDevModal();break;
